@@ -26,6 +26,7 @@
 #include <libdivecomputer/iostream.h>
 #include <libdivecomputer/device.h>
 #include <libdivecomputer/parser.h>
+#include <libdivecomputer/suunto_eonsteel.h>
 
 #ifdef __cplusplus
 extern "C" {
