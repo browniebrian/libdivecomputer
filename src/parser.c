@@ -385,16 +385,40 @@ dc_parser_get_field (dc_parser_t *parser, dc_field_type_t type, unsigned int fla
 }
 
 
+typedef struct dc_parser_unnamed_t {
+	dc_sample_callback_t callback;
+	void *userdata;
+} dc_parser_unnamed_t;
+
+static void
+dc_parser_unnamed_cb (dc_sample_type_t type, const dc_sample_value_t *value, void *userdata)
+{
+	const dc_parser_unnamed_t *unnamed = (const dc_parser_unnamed_t *) userdata;
+
+	if (type == DC_SAMPLE_EVENT) {
+		dc_sample_value_t sample = *value;
+		sample.event.name = NULL;
+		unnamed->callback (type, &sample, unnamed->userdata);
+	} else {
+		unnamed->callback (type, value, unnamed->userdata);
+	}
+}
+
 dc_status_t
 dc_parser_samples_foreach (dc_parser_t *parser, dc_sample_callback_t callback, void *userdata)
 {
+	dc_parser_unnamed_t unnamed = {callback, userdata};
+
 	if (parser == NULL)
 		return DC_STATUS_UNSUPPORTED;
 
 	if (parser->vtable->samples_foreach == NULL)
 		return DC_STATUS_UNSUPPORTED;
 
-	return parser->vtable->samples_foreach (parser, callback, userdata);
+	if (callback == NULL || parser->vtable->type == DC_FAMILY_SUUNTO_EONSTEEL)
+		return parser->vtable->samples_foreach (parser, callback, userdata);
+
+	return parser->vtable->samples_foreach (parser, dc_parser_unnamed_cb, &unnamed);
 }
 
 
