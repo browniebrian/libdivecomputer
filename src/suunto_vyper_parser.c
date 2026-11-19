@@ -398,6 +398,7 @@ suunto_vyper_parser_samples_foreach (dc_parser_t *abstract, dc_sample_callback_t
 			}
 
 			if (sample.event.type != SAMPLE_EVENT_NONE) {
+				sample.event.name = NULL;
 				if (callback) callback (DC_SAMPLE_EVENT, &sample, userdata);
 			}
 		}

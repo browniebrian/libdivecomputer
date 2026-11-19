@@ -314,6 +314,7 @@ cochran_commander_handle_event (cochran_commander_parser_t *parser, unsigned cha
 			sample.event.time = 0;
 			sample.event.value = 0;
 			sample.event.flags = event->flag;
+			sample.event.name = NULL;
 			if (callback) callback (DC_SAMPLE_EVENT, &sample, userdata);
 		}
 	}

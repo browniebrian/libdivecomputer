@@ -1173,6 +1173,7 @@ shearwater_predator_parser_samples_foreach (dc_parser_t *abstract, dc_sample_cal
 				sample.event.time = 0;
 				sample.event.flags = 0;
 				sample.event.value = w2;
+				sample.event.name = NULL;
 				if (callback) callback (DC_SAMPLE_EVENT, &sample, userdata);
 			}
 		}

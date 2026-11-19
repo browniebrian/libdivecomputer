@@ -656,6 +656,7 @@ deepsix_excursion_parser_samples_foreach_v1 (dc_parser_t *abstract, dc_sample_ca
 							break;
 						}
 						if (sample.event.type != SAMPLE_EVENT_NONE) {
+							sample.event.name = NULL;
 							if (callback) callback (DC_SAMPLE_EVENT, &sample, userdata);
 						}
 					}

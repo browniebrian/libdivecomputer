@@ -595,6 +595,7 @@ suunto_d9_parser_samples_foreach (dc_parser_t *abstract, dc_sample_callback_t ca
 					seconds = data[offset + 1];
 					sample.event.type = SAMPLE_EVENT_SURFACE;
 					sample.event.time = seconds;
+					sample.event.name = NULL;
 					if (callback) callback (DC_SAMPLE_EVENT, &sample, userdata);
 					offset += 2;
 					break;
@@ -701,6 +702,7 @@ suunto_d9_parser_samples_foreach (dc_parser_t *abstract, dc_sample_callback_t ca
 						sample.event.flags = SAMPLE_FLAGS_BEGIN;
 					sample.event.time = seconds;
 					if (sample.event.type != SAMPLE_EVENT_NONE) {
+						sample.event.name = NULL;
 						if (callback) callback (DC_SAMPLE_EVENT, &sample, userdata);
 					}
 					offset += 2;
@@ -717,6 +719,7 @@ suunto_d9_parser_samples_foreach (dc_parser_t *abstract, dc_sample_callback_t ca
 						sample.event.type = SAMPLE_EVENT_BOOKMARK;
 						sample.event.value = 0;
 						sample.event.time = seconds;
+						sample.event.name = NULL;
 						if (callback) callback (DC_SAMPLE_EVENT, &sample, userdata);
 					} else {
 						sample.bearing = heading / 2;

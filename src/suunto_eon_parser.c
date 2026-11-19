@@ -317,6 +317,7 @@ suunto_eon_parser_samples_foreach (dc_parser_t *abstract, dc_sample_callback_t c
 			}
 
 			if (sample.event.type != SAMPLE_EVENT_NONE) {
+				sample.event.name = NULL;
 				if (callback) callback (DC_SAMPLE_EVENT, &sample, userdata);
 			}
 		}

@@ -223,6 +223,7 @@ cressi_leonardo_parser_samples_foreach (dc_parser_t *abstract, dc_sample_callbac
 				sample.event.time = 0;
 				sample.event.flags = 0;
 				sample.event.value = ascent;
+				sample.event.name = NULL;
 				if (callback) callback (DC_SAMPLE_EVENT, &sample, userdata);
 			}
 

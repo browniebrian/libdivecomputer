@@ -1205,6 +1205,7 @@ mares_genius_foreach (dc_parser_t *abstract, dc_sample_callback_t callback, void
 				sample.event.time = 0;
 				sample.event.flags = 0;
 				sample.event.value = bookmark;
+				sample.event.name = NULL;
 				if (callback) callback (DC_SAMPLE_EVENT, &sample, userdata);
 			}
 
@@ -1244,6 +1245,7 @@ mares_genius_foreach (dc_parser_t *abstract, dc_sample_callback_t callback, void
 					sample.event.time = 0;
 					sample.event.flags = 0;
 					sample.event.value = 0;
+					sample.event.name = NULL;
 					if (callback) callback (DC_SAMPLE_EVENT, &sample, userdata);
 				}
 			}

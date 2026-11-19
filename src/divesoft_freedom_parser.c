@@ -960,6 +960,7 @@ divesoft_freedom_parser_samples_foreach (dc_parser_t *abstract, dc_sample_callba
 				sample.event.time = 0;
 				sample.event.flags = 0;
 				sample.event.value = 0;
+				sample.event.name = NULL;
 				if (callback) callback(DC_SAMPLE_EVENT, &sample, userdata);
 			} else if (event == EVENT_MIX_CHANGED || event == EVENT_DILUENT || event == EVENT_CHANGE_MODE) {
 				unsigned int o2 = data[offset + 6];

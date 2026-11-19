@@ -929,6 +929,7 @@ hw_ostc_parser_internal_foreach (hw_ostc_parser_t *parser, dc_sample_callback_t 
 		case 7: // Low Battery
 			break;
 		}
+		sample.event.name = NULL;
 		if (sample.event.type && callback)
 			callback (DC_SAMPLE_EVENT, &sample, userdata);
 
