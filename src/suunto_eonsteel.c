@@ -532,7 +532,7 @@ static struct directory_entry *parse_dirent(suunto_eonsteel_device_t *eon, int n
 		const unsigned char *name = p+8;
 		struct directory_entry *entry;
 
-		if (namelen + 8 + 1 > len || name[namelen] != 0) {
+		if (namelen >= len - 8 || name[namelen] != 0) {
 			ERROR(eon->base.context, "corrupt dirent entry");
 			break;
 		}
@@ -686,6 +686,8 @@ suunto_eonsteel_device_open(dc_device_t **out, dc_context_t *context, dc_iostrea
 	memset (eon->fingerprint, 0, sizeof (eon->fingerprint));
 	eon->filter_callback = NULL;
 	eon->filter_userdata = NULL;
+	eon->directory_callback = NULL;
+	eon->directory_userdata = NULL;
 
 	if (transport == DC_TRANSPORT_BLE) {
 		status = dc_hdlc_open (&eon->iostream, context, iostream, 20, 20);
