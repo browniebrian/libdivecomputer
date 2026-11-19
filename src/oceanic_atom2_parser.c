@@ -177,7 +177,7 @@ oceanic_atom2_parser_get_datetime (dc_parser_t *abstract, dc_datetime_t *datetim
 {
 	oceanic_atom2_parser_t *parser = (oceanic_atom2_parser_t *) abstract;
 
-	unsigned int header = 8;
+	unsigned int header = 16;
 	if (parser->model == F10A || parser->model == F10B ||
 		parser->model == F11A || parser->model == F11B ||
 		parser->model == MUNDIAL2 || parser->model == MUNDIAL3)

@@ -386,13 +386,18 @@ static int record_type(suunto_eonsteel_parser_t *eon, unsigned short type, const
 
 static int traverse_entry(suunto_eonsteel_parser_t *eon, const unsigned char *p, int size, eon_data_cb_t callback, void *user)
 {
-	const unsigned char *name, *data, *end, *last, *one_past_end = p + size;
-	int textlen, id;
+	const unsigned char *name, *data, *end, *one_past_end = p + size;
+	unsigned int textlen;
+	int id;
 	int rc;
 
 	// First two bytes: zero and text length
+	if (size < 2) {
+		ERROR(eon->base.context, "Truncated dive entry");
+		return -1;
+	}
 	if (p[0]) {
-		HEXDUMP(eon->base.context, DC_LOGLEVEL_DEBUG, "next", p, 8);
+		HEXDUMP(eon->base.context, DC_LOGLEVEL_DEBUG, "next", p, size < 8 ? size : 8);
 		ERROR(eon->base.context, "Bad dive entry (%02x)", p[0]);
 		return -1;
 	}
@@ -400,52 +405,75 @@ static int traverse_entry(suunto_eonsteel_parser_t *eon, const unsigned char *p,
 
 	name = p + 2;
 	if (textlen == 0xff) {
+		if (one_past_end - name < 4) {
+			ERROR(eon->base.context, "Truncated dive entry");
+			return -1;
+		}
 		textlen = array_uint32_le(name);
 		name += 4;
 	}
 
 	// Two bytes of 'type' followed by the name/descriptor, followed by the data
+	if (textlen < 4 || textlen > (size_t) (one_past_end - name)) {
+		ERROR(eon->base.context, "Truncated dive entry");
+		return -1;
+	}
+	if (name[textlen - 1] != 0) {
+		ERROR(eon->base.context, "Dive entry descriptor is not NUL terminated");
+		return -1;
+	}
 	data = name + textlen;
 	id = array_uint16_le(name);
 	name += 2;
 
 	if (*name != '<') {
-		HEXDUMP(eon->base.context, DC_LOGLEVEL_DEBUG, "bad", p, 16);
+		HEXDUMP(eon->base.context, DC_LOGLEVEL_DEBUG, "bad", p, size < 16 ? size : 16);
 		return -1;
 	}
 
 	record_type(eon, id, (const char *) name, textlen-3);
 
 	end = data;
-	last = data;
 	while (end < one_past_end && *end) {
-		const unsigned char *begin = end;
 		unsigned int type = *end++;
 		unsigned int len;
 		if (type == 0xff) {
+			if (one_past_end - end < 2) {
+				ERROR(eon->base.context, "Truncated dive entry");
+				return -1;
+			}
 			type = array_uint16_le(end);
 			end += 2;
+		}
+		if (end >= one_past_end) {
+			ERROR(eon->base.context, "Truncated dive entry");
+			return -1;
 		}
 		len = *end++;
 
 		// I've never actually seen this case yet..
 		// Just assuming from the other cases.
 		if (len == 0xff) {
-			HEXDUMP(eon->base.context, DC_LOGLEVEL_DEBUG, "len-ff", end, 8);
+			if (one_past_end - end < 4) {
+				ERROR(eon->base.context, "Truncated dive entry");
+				return -1;
+			}
 			len = array_uint32_le(end);
 			end += 4;
 		}
+		if (len > (size_t) (one_past_end - end)) {
+			ERROR(eon->base.context, "Truncated dive entry");
+			return -1;
+		}
 
 		if (type >= MAXTYPE || !eon->type_desc[type].desc) {
-			HEXDUMP(eon->base.context, DC_LOGLEVEL_DEBUG, "last", last, 16);
-			HEXDUMP(eon->base.context, DC_LOGLEVEL_DEBUG, "this", begin, 16);
+			DEBUG(eon->base.context, "No descriptor for type %u", type);
 		} else {
 			rc = callback(type, eon->type_desc+type, end, len, user);
 			if (rc < 0)
 				return rc;
 		}
 
-		last = begin;
 		end += len;
 	}
 
@@ -878,111 +906,147 @@ static void sample_setpoint_automatic(struct sample_data *info, unsigned char va
 	DEBUG(info->eon->base.context, "sample_setpoint_automatic(%u)", value);
 }
 
-static unsigned int handle_sample_type(const struct type_desc *desc, struct sample_data *info, enum eon_sample type, const unsigned char *data)
+static unsigned int sample_type_size(enum eon_sample type)
+{
+	switch (type) {
+	case ES_gasnr:
+	case ES_state:
+	case ES_state_active:
+	case ES_notify:
+	case ES_notify_active:
+	case ES_warning:
+	case ES_warning_active:
+	case ES_alarm:
+	case ES_alarm_active:
+	case ES_setpoint_type:
+	case ES_setpoint_automatic:
+		return 1;
+	case ES_dtime:
+	case ES_depth:
+	case ES_temp:
+	case ES_ndl:
+	case ES_ceiling:
+	case ES_tts:
+	case ES_heading:
+	case ES_abspressure:
+	case ES_gastime:
+	case ES_ventilation:
+	case ES_pressure:
+	case ES_bookmark:
+	case ES_gasswitch:
+		return 2;
+	case ES_setpoint_po2:
+		return 4;
+	default:
+		return 0;
+	}
+}
+
+static void handle_sample_type(const struct type_desc *desc, struct sample_data *info, enum eon_sample type, const unsigned char *data)
 {
 	switch (type) {
 	case ES_dtime:
 		sample_time(info, array_uint16_le(data));
-		return 2;
+		return;
 
 	case ES_depth:
 		sample_depth(info, array_uint16_le(data));
-		return 2;
+		return;
 
 	case ES_temp:
 		sample_temp(info, array_uint16_le(data));
-		return 2;
+		return;
 
 	case ES_ndl:
 		sample_ndl(info, array_uint16_le(data));
-		return 2;
+		return;
 
 	case ES_ceiling:
 		sample_ceiling(info, array_uint16_le(data));
-		return 2;
+		return;
 
 	case ES_tts:
 		sample_tts(info, array_uint16_le(data));
-		return 2;
+		return;
 
 	case ES_heading:
 		sample_heading(info, array_uint16_le(data));
-		return 2;
+		return;
 
 	case ES_abspressure:
 		sample_abspressure(info, array_uint16_le(data));
-		return 2;
+		return;
 
 	case ES_gastime:
 		sample_gastime(info, array_uint16_le(data));
-		return 2;
+		return;
 
 	case ES_ventilation:
 		sample_ventilation(info, array_uint16_le(data));
-		return 2;
+		return;
 
 	case ES_gasnr:
 		sample_gasnr(info, *data);
-		return 1;
+		return;
 
 	case ES_pressure:
 		sample_pressure(info, array_uint16_le(data));
-		return 2;
+		return;
 
 	case ES_state:
 		sample_event_state_type(desc, info, data[0]);
-		return 1;
+		return;
 
 	case ES_state_active:
 		sample_event_state_value(desc, info, data[0]);
-		return 1;
+		return;
 
 	case ES_notify:
 		sample_event_notify_type(desc, info, data[0]);
-		return 1;
+		return;
 
 	case ES_notify_active:
 		sample_event_notify_value(desc, info, data[0]);
-		return 1;
+		return;
 
 	case ES_warning:
 		sample_event_warning_type(desc, info, data[0]);
-		return 1;
+		return;
 
 	case ES_warning_active:
 		sample_event_warning_value(desc, info, data[0]);
-		return 1;
+		return;
 
 	case ES_alarm:
 		sample_event_alarm_type(desc, info, data[0]);
-		return 1;
+		return;
 
 	case ES_alarm_active:
 		sample_event_alarm_value(desc, info, data[0]);
-		return 1;
+		return;
 
 	case ES_bookmark:
 		sample_bookmark_event(info, array_uint16_le(data));
-		return 2;
+		return;
 
 	case ES_gasswitch:
 		sample_gas_switch_event(info, array_uint16_le(data));
-		return 2;
+		return;
 
 	case ES_setpoint_type:
 		sample_setpoint_type(desc, info, data[0]);
-		return 1;
+		return;
 
 	case ES_setpoint_po2:
 		sample_setpoint_po2(info, array_uint32_le(data));
-		return 4;
+		return;
 
 	case ES_setpoint_automatic:	// bool
 		sample_setpoint_automatic(info, data[0]);
-		return 1;
+		return;
 
 	default:
-		return 0;
+		return;
 	}
 }
 
@@ -1000,7 +1064,7 @@ static int traverse_samples(unsigned short type, const struct type_desc *desc, c
 	info->ceiling = 0.0;
 
 	for (i = 0; i < EON_MAX_GROUP; i++) {
-		unsigned int bytes = handle_sample_type(desc, info, desc->type[i], data);
+		unsigned int bytes = sample_type_size(desc->type[i]);
 
 		if (!bytes)
 			break;
@@ -1008,6 +1072,7 @@ static int traverse_samples(unsigned short type, const struct type_desc *desc, c
 			ERROR(eon->base.context, "Wanted %d bytes of data, only had %d bytes ('%s' idx %d)", bytes, len, desc->desc, i);
 			break;
 		}
+		handle_sample_type(desc, info, desc->type[i], data);
 		data += bytes;
 		len -= bytes;
 		used += bytes;
@@ -1453,6 +1518,9 @@ static int traverse_gas_fields(suunto_eonsteel_parser_t *eon, const struct type_
 {
 	const char *name = desc->desc + strlen("sml.DeviceLog.Header.Diving.Gases");
 
+	if (len < 1)
+		return 0;
+
 	if (!strcmp(name, "+Gas.State"))
 		return add_gas_type(eon, desc, data[0]);
 
@@ -1461,6 +1529,9 @@ static int traverse_gas_fields(suunto_eonsteel_parser_t *eon, const struct type_
 
 	if (!strcmp(name, ".Gas.Helium"))
 		return add_gas_he(eon, data[0]);
+
+	if (len < 4)
+		return 0;
 
 	if (!strcmp(name, ".Gas.TankSize"))
 		return add_gas_size(eon, get_le32_float(data));
@@ -1587,6 +1658,8 @@ static int traverse_diving_fields(suunto_eonsteel_parser_t *eon, const struct ty
 	}
 
 	if (!strcmp(name, "SurfacePressure")) {
+		if (len < 4)
+			return 0;
 		unsigned int pressure = array_uint32_le(data); // in SI units - Pascal
 		eon->cache.surface_pressure = pressure / 100000.0; // bar
 		eon->cache.initialized |= 1 << DC_FIELD_ATMOSPHERIC;
@@ -1594,6 +1667,8 @@ static int traverse_diving_fields(suunto_eonsteel_parser_t *eon, const struct ty
 	}
 
 	if (!strcmp(name, "DiveMode")) {
+		if (len <= 0 || !memchr(data, 0, len))
+			return 0;
 		if (!strncmp((const char *)data, "Air", 3) || !strncmp((const char *)data, "Nitrox", 6)) {
 			eon->cache.divemode = DC_DIVEMODE_OC;
 			eon->cache.initialized |= 1 << DC_FIELD_DIVEMODE;
@@ -1619,6 +1694,8 @@ static int traverse_diving_fields(suunto_eonsteel_parser_t *eon, const struct ty
 	}
 
 	if (!strcmp(name, "Conservatism")) {
+		if (len < 1)
+			return 0;
 		eon->cache.decomodel.conservatism = *(const signed char *)data;
 		eon->cache.initialized |= 1 << DC_FIELD_DECOMODEL;
 		return 0;
@@ -1649,12 +1726,16 @@ static int traverse_diving_fields(suunto_eonsteel_parser_t *eon, const struct ty
 	}
 
 	if (!strcmp(name, "LowSetPoint")) {
+		if (len < 4)
+			return 0;
 		unsigned int pressure = array_uint32_le(data); // in SI units - Pascal
 		eon->cache.lowsetpoint = pressure / 100000.0; // bar
 		return 0;
 	}
 
 	if (!strcmp(name, "HighSetPoint")) {
+		if (len < 4)
+			return 0;
 		unsigned int pressure = array_uint32_le(data); // in SI units - Pascal
 		eon->cache.highsetpoint = pressure / 100000.0; // bar
 		return 0;
@@ -1681,6 +1762,8 @@ static int traverse_header_fields(suunto_eonsteel_parser_t *eon, const struct ty
 		return traverse_diving_fields(eon, desc, data, len);
 
 	if (!strcmp(name, "Depth.Max")) {
+		if (len < 4)
+			return 0;
 		double d = get_le32_float(data);
 		if (d > eon->cache.maxdepth)
 			eon->cache.maxdepth = d;
@@ -1730,14 +1813,19 @@ static int traverse_sample_fields(suunto_eonsteel_parser_t *eon, const struct ty
 	for (i = 0; i < EON_MAX_GROUP; i++) {
 		enum eon_sample type = desc->type[i];
 
+		if (len < 2)
+			break;
+
 		switch (type) {
 		case ES_dtime:
 			add_time_field(eon, array_uint16_le(data));
 			data += 2;
+			len -= 2;
 			continue;
 		case ES_depth:
 			set_depth_field(eon, array_uint16_le(data));
 			data += 2;
+			len -= 2;
 			continue;
 		default:
 			break;

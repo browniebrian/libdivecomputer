@@ -470,6 +470,9 @@ uwatec_smart_parser_cache (uwatec_smart_parser_t *parser)
 		}
 	}
 
+	if (size < parser->headersize)
+		return DC_STATUS_DATAFORMAT;
+
 	const uwatec_smart_header_info_t *header = parser->header;
 
 	// Get the settings.
@@ -1169,6 +1172,7 @@ uwatec_smart_parse (uwatec_smart_parser_t *parser, dc_sample_callback_t callback
 				sample.event.time = 0;
 				sample.event.flags = 0;
 				sample.event.value = 0;
+				sample.event.name = NULL;
 				if (callback) callback (DC_SAMPLE_EVENT, &sample, userdata);
 			}
 
